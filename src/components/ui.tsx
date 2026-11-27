@@ -225,18 +225,20 @@ export function Amount({
   type,
   style,
   sign,
+  wrap,
 }: {
   cents: Cents;
   type?: TxType;
   style?: TextProps['style'];
   sign?: boolean;
+  wrap?: boolean;
 }) {
   const currency = useCurrency();
   const signed = sign ?? !!type;
   const value = !type ? cents : !signed ? Math.abs(cents) : type === 'expense' ? -Math.abs(cents) : Math.abs(cents);
   const color = type === 'income' ? colors.incomeText : type === 'expense' ? colors.expenseText : colors.text;
   return (
-    <Text style={[styles.amount, { color }, style]} numberOfLines={1}>
+    <Text style={[styles.amount, { color }, style]} numberOfLines={wrap ? undefined : 1}>
       {formatMoney(value, currency, { sign: signed })}
     </Text>
   );
@@ -246,7 +248,7 @@ export function Amount({
  * A labelled figure. Money in shows green, spent shows red; `signed` colors a net figure by its sign;
  * anything else (e.g. a starting balance) stays in the default text color.
  */
-export function Stat({ label, cents, type, icon, signed }: { label: string; cents: Cents; type?: TxType; icon?: IconName; signed?: boolean }) {
+export function Stat({ label, cents, type, icon, signed, wrap }: { label: string; cents: Cents; type?: TxType; icon?: IconName; signed?: boolean; wrap?: boolean }) {
   const tone = type ?? (signed && cents > 0 ? 'income' : signed && cents < 0 ? 'expense' : undefined);
   const color = tone === 'income' ? colors.incomeText : tone === 'expense' ? colors.expenseText : colors.text;
   return (
@@ -255,7 +257,7 @@ export function Stat({ label, cents, type, icon, signed }: { label: string; cent
         {icon ? <Ionicons name={icon} size={14} color={tone ? color : colors.textMuted} /> : null}
         <T variant="caption">{label}</T>
       </Row>
-      <Amount cents={cents} type={type} sign={signed} style={{ fontSize: 16, color }} />
+      <Amount cents={cents} type={type} sign={signed} wrap={wrap} style={{ fontSize: 16, color }} />
     </View>
   );
 }
