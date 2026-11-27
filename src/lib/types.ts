@@ -35,6 +35,16 @@ export interface Transaction {
   createdAt: string;
 }
 
+export type RepeatFrequency = 'weekly' | 'biweekly' | 'monthly';
+export type TransactionValues = Pick<Transaction, 'accountId' | 'type' | 'amount' | 'category' | 'note' | 'date'>;
+
+export interface RecurringTransaction extends TransactionValues {
+  id: string;
+  frequency: RepeatFrequency;
+  /** Next occurrence awaiting review. The original date anchors monthly repeats. */
+  nextDate: string;
+}
+
 export interface PlanItem {
   id: string;
   label: string;
@@ -119,6 +129,7 @@ export interface AppData {
   version: 1;
   accounts: Account[];
   transactions: Transaction[];
+  recurring: RecurringTransaction[];
   plans: Plan[];
   debts: Debt[];
   settings: Settings;

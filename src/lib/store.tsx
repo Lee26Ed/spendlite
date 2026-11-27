@@ -2,9 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { CURRENCIES, DEFAULT_CURRENCY } from './format';
+import { CURRENCIES, DEFAULT_CURRENCY, today } from './format';
+import { reviewOccurrence } from './recurring';
 import { reconcilePlanItem, removePlanItem, syncItemFromPayment, untickForDeletedPayment } from './planLinks';
-import type { Account, AppData, Debt, DebtPayment, Plan, PlanItem, Settings, Transaction } from './types';
+import type { Account, AppData, Debt, DebtPayment, Plan, PlanItem, RecurringTransaction, Settings, Transaction, TransactionValues } from './types';
 
 const STORAGE_KEY = 'spendlite:data:v1';
 
@@ -12,6 +13,7 @@ export const emptyData: AppData = {
   version: 1,
   accounts: [],
   transactions: [],
+  recurring: [],
   plans: [],
   debts: [],
   settings: { currency: DEFAULT_CURRENCY, lockTimeout: 0 },
@@ -42,6 +44,9 @@ export interface PaymentInput {
 interface DataContextValue {
   data: AppData;
   ready: boolean;
+  addSchedule: (values: TransactionValues, frequency: RecurringTransaction['frequency']) => void;
+  stopSchedule: (id: string) => void;
+  reviewSchedule: (id: string, due: string, values: TransactionValues | null) => void;
   addAccount: (a: New<Account>) => Account;
   updateAccount: (id: string, patch: Partial<Account>) => void;
   deleteAccount: (id: string) => void;
@@ -73,7 +78,7 @@ interface DataContextValue {
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   replaceAll: (next: AppData) => void;
-  mergeIn: (incoming: AppData) => { accounts: number; transactions: number; plans: number; debts: number };
+  mergeIn: (incoming: AppData) => { accounts: number; transactions: number; plans: number; debts: number; recurring: number };
   wipe: () => void;
 }
 
@@ -126,6 +131,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return {
         ...d,
         accounts: d.accounts.filter((a) => a.id !== id),
+        recurring: d.recurring.filter((s) => s.accountId !== id),
         transactions: d.transactions.filter((t) => t.accountId !== id && !(t.transferId && transferIds.has(t.transferId))),
         plans: d.plans.map((p) => (p.accountId === id ? { ...p, accountId: undefined } : p)),
         debts: d.debts.map((debt) => ({
@@ -140,6 +146,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const tx: Transaction = { ...t, id: newId(), createdAt: now() };
     setData((d) => ({ ...d, transactions: [...d.transactions, tx] }));
     return tx;
+  }, []);
+
+  const addSchedule = useCallback((values: TransactionValues, frequency: RecurringTransaction['frequency']) => {
+    const schedule = { ...values, frequency, id: newId(), nextDate: values.date };
+    setData((d) => ({ ...d, recurring: [...d.recurring, schedule] }));
+  }, []);
+
+  const stopSchedule = useCallback((id: string) => {
+    setData((d) => ({ ...d, recurring: d.recurring.filter((s) => s.id !== id) }));
+  }, []);
+
+  const reviewSchedule = useCallback((id: string, due: string, values: TransactionValues | null) => {
+    const timestamp = now();
+    const currentDay = today();
+    setData((d) => reviewOccurrence(d, id, due, currentDay, timestamp, values));
   }, []);
 
   const updateTransaction = useCallback((id: string, patch: Partial<Transaction>) => {
@@ -316,17 +337,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const mergeIn = useCallback(
     (incoming: AppData) => {
       // Records are matched by id: existing ones are kept, unknown ones are added.
-      const counts = { accounts: 0, transactions: 0, plans: 0, debts: 0 };
+      const counts = { accounts: 0, transactions: 0, plans: 0, debts: 0, recurring: 0 };
       const merge = <T extends { id: string }>(current: T[], extra: T[], key: keyof typeof counts) => {
         const ids = new Set(current.map((x) => x.id));
         const added = extra.filter((x) => !ids.has(x.id));
         counts[key] = added.length;
         return [...current, ...added];
       };
+      const importedSchedules = new Map(incoming.recurring.map((s) => [s.id, s]));
       const next: AppData = {
         ...data,
         accounts: merge(data.accounts, incoming.accounts, 'accounts'),
         transactions: merge(data.transactions, incoming.transactions, 'transactions'),
+        recurring: merge(data.recurring, incoming.recurring, 'recurring').map((s) => {
+          const imported = importedSchedules.get(s.id);
+          return imported && imported.nextDate > s.nextDate ? { ...s, nextDate: imported.nextDate } : s;
+        }),
         plans: merge(data.plans, incoming.plans, 'plans'),
         debts: merge(data.debts, incoming.debts ?? [], 'debts'),
       };
@@ -346,6 +372,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updateAccount,
       deleteAccount,
       addTransaction,
+      addSchedule, stopSchedule, reviewSchedule,
       updateTransaction,
       deleteTransaction,
       addPlan,
@@ -366,7 +393,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       mergeIn,
       wipe,
     }),
-    [data, ready, addAccount, updateAccount, deleteAccount, addTransaction, updateTransaction, deleteTransaction, addPlan, updatePlan, deletePlan, setPlanItemDone, savePlanItem, deletePlanItem, saveTransfer, deleteTransfer, addDebt, updateDebt, deleteDebt, saveDebtPayment, deleteDebtPayment, updateSettings, replaceAll, mergeIn, wipe],
+    [data, ready, addAccount, updateAccount, deleteAccount, addTransaction, addSchedule, stopSchedule, reviewSchedule, updateTransaction, deleteTransaction, addPlan, updatePlan, deletePlan, setPlanItemDone, savePlanItem, deletePlanItem, saveTransfer, deleteTransfer, addDebt, updateDebt, deleteDebt, saveDebtPayment, deleteDebtPayment, updateSettings, replaceAll, mergeIn, wipe],
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

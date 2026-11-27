@@ -2,7 +2,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { CURRENCIES } from './format';
+import { CURRENCIES, fromISODate, toISODate } from './format';
+import { repeatLabels } from './recurring';
 import { accountColors } from './theme';
 import { newId } from './store';
 import type { Account, AppData, Debt, DebtPayment, Plan, Transaction, TxType } from './types';
@@ -90,6 +91,7 @@ export function parseCsv(text: string): string[][] {
 
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isDate = (v: unknown): v is string => isStr(v) && /^\d{4}-\d{2}-\d{2}$/.test(v) && toISODate(fromISODate(v)) === v;
 
 function validateBackup(raw: unknown): AppData {
   const obj = raw as Partial<BackupFile> & Partial<AppData>;
@@ -125,6 +127,11 @@ function validateBackup(raw: unknown): AppData {
     version: 1,
     accounts: accounts.map((a, i) => ({ ...a, kind: a.kind ?? 'other', color: a.color ?? accountColors[i % accountColors.length] })),
     transactions: transactions.map((t) => ({ ...t, category: t.category ?? 'Other', createdAt: t.createdAt ?? new Date().toISOString() })),
+    recurring: (Array.isArray(data.recurring) ? data.recurring : []).filter((s) =>
+      isStr(s?.id) && ids.has(s.accountId) && (s.type === 'expense' || s.type === 'income') &&
+      isNum(s.amount) && Number.isSafeInteger(s.amount) && s.amount > 0 && isStr(s.category) &&
+      (s.note == null || isStr(s.note)) && Object.hasOwn(repeatLabels, s.frequency) &&
+      isDate(s.date) && isDate(s.nextDate) && s.nextDate >= s.date),
     plans,
     debts,
     settings: {
@@ -199,7 +206,7 @@ function csvToData(text: string, existing: AppData): { data: AppData; skipped: n
     transactions.push(tx);
   }
 
-  return { data: { ...existing, accounts: newAccounts, transactions, plans: [], debts: [] }, skipped };
+  return { data: { ...existing, accounts: newAccounts, transactions, recurring: [], plans: [], debts: [] }, skipped };
 }
 
 export type ImportResult =

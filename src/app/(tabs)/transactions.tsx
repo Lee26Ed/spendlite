@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { TransactionList, TxControls } from '@/components/transactions';
+import { RecurringActivity } from '@/components/RecurringActivity';
 import { Button, Card, EmptyState, Fab, Row, Stat, T } from '@/components/ui';
 import { totalsOf, withoutTransfers } from '@/lib/calc';
 import { applyTxFilter, defaultTxFilter, type TxFilter } from '@/lib/filters';
@@ -36,6 +37,7 @@ export default function ActivityScreen() {
         showAccount
         header={
           <View style={{ gap: space.md, marginBottom: space.sm }}>
+            {data.recurring.length > 0 && <RecurringActivity />}
             <TxControls filter={filter} onChange={setFilter} />
             <Card style={{ paddingVertical: space.md }}>
               <Row>

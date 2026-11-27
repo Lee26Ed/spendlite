@@ -6,25 +6,36 @@ import { CategoryInput, DateField } from '@/components/forms';
 import { Button, Chip, EmptyState, Field, FormScroll, Input, Segmented, T } from '@/components/ui';
 import { categorySuggestions } from '@/lib/categories';
 import { centsToInput, parseMoney, today } from '@/lib/format';
+import { occurrenceValues, repeatLabels } from '@/lib/recurring';
 import { useData } from '@/lib/store';
 import { colors, radius, space } from '@/lib/theme';
-import type { TxType } from '@/lib/types';
+import type { RepeatFrequency, TxType } from '@/lib/types';
 
 export default function TransactionForm() {
-  const params = useLocalSearchParams<{ id?: string; accountId?: string; type?: TxType }>();
-  const { data, addTransaction, updateTransaction, deleteTransaction } = useData();
+  const { ready } = useData();
+  return ready ? <TransactionEditor /> : null;
+}
+
+function TransactionEditor() {
+  const params = useLocalSearchParams<{ id?: string; accountId?: string; type?: TxType; scheduleId?: string; due?: string }>();
+  const { data, addTransaction, updateTransaction, deleteTransaction, addSchedule, reviewSchedule } = useData();
   const existing = data.transactions.find((t) => t.id === params.id);
+  const schedule = data.recurring.find((s) => s.id === params.scheduleId && s.nextDate === params.due);
+  const initial = schedule ? occurrenceValues(schedule) : existing;
   const accounts = data.accounts.filter((a) => !a.archived || a.id === existing?.accountId);
 
-  const [type, setType] = useState<TxType>(existing?.type ?? params.type ?? 'expense');
-  const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '');
-  const [accountId, setAccountId] = useState(existing?.accountId ?? params.accountId ?? accounts[0]?.id ?? '');
-  const [category, setCategory] = useState(existing?.category ?? '');
-  const [date, setDate] = useState(existing?.date ?? today());
-  const [note, setNote] = useState(existing?.note ?? '');
+  const [type, setType] = useState<TxType>(initial?.type ?? params.type ?? 'expense');
+  const [amount, setAmount] = useState(initial ? centsToInput(initial.amount) : '');
+  const [accountId, setAccountId] = useState(initial?.accountId ?? params.accountId ?? accounts[0]?.id ?? '');
+  const [category, setCategory] = useState(initial?.category ?? '');
+  const [date, setDate] = useState(initial?.date ?? today());
+  const [note, setNote] = useState(initial?.note ?? '');
+  const [repeat, setRepeat] = useState<RepeatFrequency | 'none'>('none');
   const [error, setError] = useState('');
 
   const suggestions = useMemo(() => categorySuggestions(data, type), [data, type]);
+
+  if (params.scheduleId && !schedule) return <EmptyState icon="calendar-outline" title="This occurrence is no longer due" />;
 
   if (!accounts.length) {
     return (
@@ -40,7 +51,7 @@ export default function TransactionForm() {
   const save = () => {
     const cents = parseMoney(amount);
     if (cents === null || cents <= 0) return setError('Enter an amount greater than zero.');
-    if (!accountId) return setError('Pick an account.');
+    if (!accounts.some((a) => a.id === accountId)) return setError('Pick an account.');
     const values = {
       type,
       amount: cents,
@@ -49,7 +60,9 @@ export default function TransactionForm() {
       date,
       note: note.trim() || undefined,
     };
-    if (existing) updateTransaction(existing.id, values);
+    if (schedule) reviewSchedule(schedule.id, schedule.nextDate, values);
+    else if (existing) updateTransaction(existing.id, values);
+    else if (repeat !== 'none') addSchedule(values, repeat);
     else addTransaction(values);
     router.back();
   };
@@ -75,14 +88,14 @@ export default function TransactionForm() {
 
   return (
     <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.xl, paddingBottom: 48 }}>
-      <Stack.Screen options={{ title: existing ? 'Edit transaction' : 'New transaction' }} />
+      <Stack.Screen options={{ title: schedule ? 'Edit occurrence' : existing ? 'Edit transaction' : 'New transaction' }} />
 
       <Segmented<TxType | 'transfer'>
         options={[
           { key: 'expense', label: 'Expense', icon: 'arrow-up' },
           { key: 'income', label: 'Income', icon: 'arrow-down' },
           // Transfers have their own form; only offered when creating.
-          ...(existing ? [] : [{ key: 'transfer' as const, label: 'Transfer', icon: 'swap-horizontal' as const }]),
+          ...(initial ? [] : [{ key: 'transfer' as const, label: 'Transfer', icon: 'swap-horizontal' as const }]),
         ]}
         value={type}
         onChange={(t) => {
@@ -129,14 +142,25 @@ export default function TransactionForm() {
         <CategoryInput value={category} onChange={setCategory} options={suggestions} />
       </Field>
 
-      <DateField label="Date" value={date} onChange={(d) => setDate(d ?? today())} />
+      <DateField label={repeat === 'none' ? 'Date' : 'First due date'} value={date} onChange={(d) => setDate(d ?? today())} />
+
+      {!initial && (
+        <Field label="Repeat" hint={repeat !== 'none' ? 'Each occurrence appears in Activity when due. Confirm it there to update your balance.' : undefined}>
+          <View style={s.wrap}>
+            <Chip label="Never" selected={repeat === 'none'} onPress={() => setRepeat('none')} />
+            {(Object.keys(repeatLabels) as RepeatFrequency[]).map((frequency) => (
+              <Chip key={frequency} label={repeatLabels[frequency]} selected={repeat === frequency} onPress={() => setRepeat(frequency)} />
+            ))}
+          </View>
+        </Field>
+      )}
 
       <Field label="Note">
         <Input value={note} onChangeText={setNote} placeholder="What was it for?" multiline />
       </Field>
 
       <View style={{ gap: space.sm }}>
-        <Button title={existing ? 'Save changes' : 'Save transaction'} icon="checkmark" onPress={save} />
+        <Button title={schedule ? 'Confirm this occurrence' : existing ? 'Save changes' : repeat === 'none' ? 'Save transaction' : 'Save schedule'} icon="checkmark" onPress={save} />
         {existing ? <Button title="Delete" kind="danger" icon="trash-outline" onPress={remove} /> : null}
       </View>
     </FormScroll>
