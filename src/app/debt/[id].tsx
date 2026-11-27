@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CalculatorButton } from '@/components/Calculator';
 import { Amount, Button, Card, Chip, EmptyState, HeroCard, HeroPanel, IconButton, onHero, ProgressBar, Row, Stat, T } from '@/components/ui';
 import { COMPOUNDING, estimatePayoff, interestLabel, summarizeDebt, type ScheduleRow } from '@/lib/debt';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -30,7 +31,10 @@ export default function DebtScreen() {
         options={{
           title: debt.name,
           headerRight: () => (
-            <IconButton icon="create-outline" label="Edit debt" onPress={() => router.push({ pathname: '/debt-form', params: { id: debt.id } })} />
+            <Row gap={space.xs}>
+              <CalculatorButton />
+              <IconButton icon="create-outline" label="Edit debt" onPress={() => router.push({ pathname: '/debt-form', params: { id: debt.id } })} />
+            </Row>
           ),
         }}
       />

@@ -1,9 +1,10 @@
-import { Stack, ThemeProvider } from 'expo-router';
+import { Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { CalculatorButton } from '@/components/Calculator';
 import { LockScreen } from '@/components/LockScreen';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { DataProvider } from '@/lib/store';
@@ -13,7 +14,8 @@ SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
 
 function Gate() {
   const { status } = useAuth();
-  if (status === 'unlocked') return null;
+  const pathname = usePathname();
+  if (status === 'unlocked' || pathname === '/calculator') return null;
   return (
     <View style={StyleSheet.absoluteFill}>
       <LockScreen />
@@ -34,6 +36,7 @@ export default function RootLayout() {
                 headerTintColor: colors.text,
                 headerTitleStyle: { fontWeight: '700' },
                 headerShadowVisible: false,
+                headerRight: () => <CalculatorButton />,
                 contentStyle: { backgroundColor: colors.bg },
               }}
             >
@@ -49,6 +52,16 @@ export default function RootLayout() {
               <Stack.Screen name="debt-form" options={{ presentation: 'modal', title: 'Debt' }} />
               <Stack.Screen name="debt-payment" options={{ presentation: 'modal', title: 'Payment' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+              <Stack.Screen
+                name="calculator"
+                options={{
+                  presentation: 'transparentModal',
+                  animation: 'slide_from_bottom',
+                  headerShown: false,
+                  gestureEnabled: false,
+                  contentStyle: { backgroundColor: 'transparent' },
+                }}
+              />
             </Stack>
             <Gate />
           </AuthProvider>

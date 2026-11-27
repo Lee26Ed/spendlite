@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CalculatorButton } from '@/components/Calculator';
 import { Amount, Button, Card, Chip, EmptyState, HeroCard, IconButton, onHero, ProgressBar, Row, Segmented, T } from '@/components/ui';
 import { summarizePlan } from '@/lib/calc';
 import { formatDate, formatMoney, today } from '@/lib/format';
@@ -77,7 +78,12 @@ export default function PlanScreen() {
       <Stack.Screen
         options={{
           title: plan.name,
-          headerRight: () => <IconButton icon="create-outline" label="Edit plan" onPress={() => router.push({ pathname: '/plan-form', params: { id: plan.id } })} />,
+          headerRight: () => (
+            <Row gap={space.xs}>
+              <CalculatorButton />
+              <IconButton icon="create-outline" label="Edit plan" onPress={() => router.push({ pathname: '/plan-form', params: { id: plan.id } })} />
+            </Row>
+          ),
         }}
       />
       <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: 64 }}>

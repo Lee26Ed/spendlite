@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { View } from "react-native"
 
 import { kindIcon, kindLabel } from "@/components/accounts"
+import { CalculatorButton } from "@/components/Calculator"
 import { TransactionList, TxControls } from "@/components/transactions"
 import {
     Amount,
@@ -66,6 +67,7 @@ export default function AccountScreen() {
                     title: account.name,
                     headerRight: () => (
                         <Row gap={space.xs}>
+                            <CalculatorButton />
                             <IconButton
                                 icon='swap-horizontal'
                                 label='Transfer from this account'

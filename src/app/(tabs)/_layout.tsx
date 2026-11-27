@@ -4,7 +4,8 @@ import { Tabs } from 'expo-router/tabs';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 
-import { IconButton } from '@/components/ui';
+import { CalculatorButton } from '@/components/Calculator';
+import { IconButton, Row } from '@/components/ui';
 import { colors, space } from '@/lib/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -25,7 +26,10 @@ export default function TabsLayout() {
         headerTitleStyle: { fontWeight: '700', fontSize: 20 },
         headerShadowVisible: false,
         headerRight: () => (
-          <IconButton icon="settings-outline" label="Settings" color={colors.textMuted} onPress={() => router.push('/settings')} />
+          <Row gap={space.xs}>
+            <CalculatorButton />
+            <IconButton icon="settings-outline" label="Settings" color={colors.textMuted} onPress={() => router.push('/settings')} />
+          </Row>
         ),
         headerRightContainerStyle: { paddingRight: space.md },
         tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.border },

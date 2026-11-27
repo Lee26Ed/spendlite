@@ -2,9 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -382,37 +384,63 @@ export function ProgressBar({ value, color = colors.primary, track = colors.surf
   );
 }
 
-export function Sheet({
-  visible,
-  onClose,
-  title,
-  children,
-  footer,
-}: {
-  visible: boolean;
+type SheetContentProps = {
   onClose: () => void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-}) {
-  const insets = useSafeAreaInsets();
+};
+
+export function Sheet({ visible, ...content }: SheetContentProps & { visible: boolean }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: space.lg + insets.bottom }]}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={content.onClose} statusBarTranslucent>
+      <SheetContent {...content} />
+    </Modal>
+  );
+}
+
+export function SheetContent({
+  onClose,
+  title,
+  children,
+  footer,
+  swipeToDismiss = false,
+}: SheetContentProps & { swipeToDismiss?: boolean }) {
+  const insets = useSafeAreaInsets();
+  const [offset] = useState(() => new Animated.Value(0));
+  const resetOffset = () => {
+    Animated.spring(offset, { toValue: 0, overshootClamping: true, useNativeDriver: Platform.OS !== 'web' }).start();
+  };
+  const drag = swipeToDismiss ? PanResponder.create({
+    onMoveShouldSetPanResponder: (_, { dx, dy }) => dy > 8 && dy > Math.abs(dx),
+    onPanResponderMove: (_, { dy }) => offset.setValue(Math.max(0, dy)),
+    onPanResponderRelease: (_, { dy, vy }) => {
+      if (dy > 72 || (dy > 20 && vy > 0.7)) onClose();
+      else resetOffset();
+    },
+    onPanResponderTerminate: resetOffset,
+  }).panHandlers : undefined;
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetOverlay}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <Animated.View
+        accessibilityViewIsModal
+        style={[styles.sheet, { paddingBottom: space.lg + insets.bottom }, swipeToDismiss && { transform: [{ translateY: offset }] }]}
+      >
+        <View {...drag}>
           <View style={styles.grabber} />
           <Row style={{ justifyContent: 'space-between', marginBottom: space.md }}>
             <T variant="heading">{title}</T>
             <IconButton icon="close" label="Close" onPress={onClose} color={colors.textMuted} />
           </Row>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.sm }}>
-            {children}
-          </ScrollView>
-          {footer ? <View style={{ marginTop: space.md }}>{footer}</View> : null}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.lg, paddingBottom: space.sm }}>
+          {children}
+        </ScrollView>
+        {footer ? <View style={{ marginTop: space.md }}>{footer}</View> : null}
+      </Animated.View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -536,7 +564,8 @@ export const styles = StyleSheet.create({
   },
   progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 },
-  backdrop: { flex: 1, backgroundColor: colors.overlay },
+  sheetOverlay: { flex: 1, backgroundColor: colors.overlay },
+  backdrop: { flex: 1 },
   sheet: {
     backgroundColor: colors.surface,
     borderTopLeftRadius: 24,
