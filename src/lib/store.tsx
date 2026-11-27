@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CURRENCIES, DEFAULT_CURRENCY, today } from './format';
 import { reviewOccurrence } from './recurring';
 import { reconcilePlanItem, removePlanItem, syncItemFromPayment, untickForDeletedPayment } from './planLinks';
-import type { Account, AppData, Debt, DebtPayment, Plan, PlanItem, RecurringTransaction, Settings, Transaction, TransactionValues } from './types';
+import type { Account, AppData, Debt, DebtPayment, FavoriteTransaction, Plan, PlanItem, RecurringTransaction, Settings, Transaction, TransactionValues } from './types';
 
 const STORAGE_KEY = 'spendlite:data:v1';
 
@@ -14,6 +14,7 @@ export const emptyData: AppData = {
   accounts: [],
   transactions: [],
   recurring: [],
+  favorites: [],
   plans: [],
   debts: [],
   settings: { currency: DEFAULT_CURRENCY, lockTimeout: 0 },
@@ -44,6 +45,8 @@ export interface PaymentInput {
 interface DataContextValue {
   data: AppData;
   ready: boolean;
+  addFavorite: (favorite: Omit<FavoriteTransaction, 'id'>) => void;
+  removeFavorite: (id: string) => void;
   addSchedule: (values: TransactionValues, frequency: RecurringTransaction['frequency']) => void;
   stopSchedule: (id: string) => void;
   reviewSchedule: (id: string, due: string, values: TransactionValues | null) => void;
@@ -78,7 +81,7 @@ interface DataContextValue {
   deleteDebtPayment: (debtId: string, paymentId: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   replaceAll: (next: AppData) => void;
-  mergeIn: (incoming: AppData) => { accounts: number; transactions: number; plans: number; debts: number; recurring: number };
+  mergeIn: (incoming: AppData) => { accounts: number; transactions: number; plans: number; debts: number; recurring: number; favorites: number };
   wipe: () => void;
 }
 
@@ -132,6 +135,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ...d,
         accounts: d.accounts.filter((a) => a.id !== id),
         recurring: d.recurring.filter((s) => s.accountId !== id),
+        favorites: d.favorites.filter((f) => f.accountId !== id),
         transactions: d.transactions.filter((t) => t.accountId !== id && !(t.transferId && transferIds.has(t.transferId))),
         plans: d.plans.map((p) => (p.accountId === id ? { ...p, accountId: undefined } : p)),
         debts: d.debts.map((debt) => ({
@@ -151,6 +155,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const addSchedule = useCallback((values: TransactionValues, frequency: RecurringTransaction['frequency']) => {
     const schedule = { ...values, frequency, id: newId(), nextDate: values.date };
     setData((d) => ({ ...d, recurring: [...d.recurring, schedule] }));
+  }, []);
+
+  const addFavorite = useCallback((values: Omit<FavoriteTransaction, 'id'>) => {
+    const favorite = { ...values, id: newId() };
+    setData((d) => ({ ...d, favorites: [...d.favorites, favorite] }));
+  }, []);
+
+  const removeFavorite = useCallback((id: string) => {
+    setData((d) => ({ ...d, favorites: d.favorites.filter((f) => f.id !== id) }));
   }, []);
 
   const stopSchedule = useCallback((id: string) => {
@@ -337,7 +350,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const mergeIn = useCallback(
     (incoming: AppData) => {
       // Records are matched by id: existing ones are kept, unknown ones are added.
-      const counts = { accounts: 0, transactions: 0, plans: 0, debts: 0, recurring: 0 };
+      const counts = { accounts: 0, transactions: 0, plans: 0, debts: 0, recurring: 0, favorites: 0 };
       const merge = <T extends { id: string }>(current: T[], extra: T[], key: keyof typeof counts) => {
         const ids = new Set(current.map((x) => x.id));
         const added = extra.filter((x) => !ids.has(x.id));
@@ -349,6 +362,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ...data,
         accounts: merge(data.accounts, incoming.accounts, 'accounts'),
         transactions: merge(data.transactions, incoming.transactions, 'transactions'),
+        favorites: merge(data.favorites, incoming.favorites, 'favorites'),
         recurring: merge(data.recurring, incoming.recurring, 'recurring').map((s) => {
           const imported = importedSchedules.get(s.id);
           return imported && imported.nextDate > s.nextDate ? { ...s, nextDate: imported.nextDate } : s;
@@ -372,6 +386,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updateAccount,
       deleteAccount,
       addTransaction,
+      addFavorite, removeFavorite,
       addSchedule, stopSchedule, reviewSchedule,
       updateTransaction,
       deleteTransaction,
@@ -393,7 +408,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       mergeIn,
       wipe,
     }),
-    [data, ready, addAccount, updateAccount, deleteAccount, addTransaction, addSchedule, stopSchedule, reviewSchedule, updateTransaction, deleteTransaction, addPlan, updatePlan, deletePlan, setPlanItemDone, savePlanItem, deletePlanItem, saveTransfer, deleteTransfer, addDebt, updateDebt, deleteDebt, saveDebtPayment, deleteDebtPayment, updateSettings, replaceAll, mergeIn, wipe],
+    [data, ready, addAccount, updateAccount, deleteAccount, addTransaction, addFavorite, removeFavorite, addSchedule, stopSchedule, reviewSchedule, updateTransaction, deleteTransaction, addPlan, updatePlan, deletePlan, setPlanItemDone, savePlanItem, deletePlanItem, saveTransfer, deleteTransfer, addDebt, updateDebt, deleteDebt, saveDebtPayment, deleteDebtPayment, updateSettings, replaceAll, mergeIn, wipe],
   );
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

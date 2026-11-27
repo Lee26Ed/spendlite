@@ -3,12 +3,12 @@ import { useMemo, useState } from "react"
 import { FlatList, StyleSheet, View } from "react-native"
 
 import { AccountCard } from "@/components/accounts"
+import { TransactionActions } from "@/components/TransactionActions"
 import {
     Amount,
     Button,
     Chip,
     EmptyState,
-    Fab,
     HeroCard,
     HeroPanel,
     IconButton,
@@ -226,12 +226,7 @@ export default function AccountsScreen() {
                     ) : undefined
                 }
             />
-            {data.accounts.length ? (
-                <Fab
-                    label='Add transaction'
-                    onPress={() => router.push("/transaction-form")}
-                />
-            ) : null}
+            {data.accounts.length ? <TransactionActions /> : null}
             <Sheet
                 visible={sortOpen}
                 onClose={() => setSortOpen(false)}

@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { CategoryInput, DateField } from '@/components/forms';
-import { Button, Chip, EmptyState, Field, FormScroll, Input, Segmented, T } from '@/components/ui';
+import { CalculatorButton } from '@/components/Calculator';
+import { Button, Chip, EmptyState, Field, FormScroll, IconButton, Input, Row, Segmented, T } from '@/components/ui';
 import { categorySuggestions } from '@/lib/categories';
 import { centsToInput, parseMoney, today } from '@/lib/format';
 import { occurrenceValues, repeatLabels } from '@/lib/recurring';
@@ -17,25 +18,31 @@ export default function TransactionForm() {
 }
 
 function TransactionEditor() {
-  const params = useLocalSearchParams<{ id?: string; accountId?: string; type?: TxType; scheduleId?: string; due?: string }>();
-  const { data, addTransaction, updateTransaction, deleteTransaction, addSchedule, reviewSchedule } = useData();
+  const params = useLocalSearchParams<{ id?: string; accountId?: string; type?: TxType; scheduleId?: string; due?: string; favoriteId?: string }>();
+  const { data, addTransaction, updateTransaction, deleteTransaction, addSchedule, reviewSchedule, addFavorite } = useData();
   const existing = data.transactions.find((t) => t.id === params.id);
   const schedule = data.recurring.find((s) => s.id === params.scheduleId && s.nextDate === params.due);
-  const initial = schedule ? occurrenceValues(schedule) : existing;
+  const favorite = data.favorites.find((f) => f.id === params.favoriteId);
+  const initial = schedule ? occurrenceValues(schedule) : existing ?? favorite;
   const accounts = data.accounts.filter((a) => !a.archived || a.id === existing?.accountId);
+  const favoriteAccountArchived = !!favorite && !accounts.some((a) => a.id === favorite.accountId);
 
   const [type, setType] = useState<TxType>(initial?.type ?? params.type ?? 'expense');
   const [amount, setAmount] = useState(initial ? centsToInput(initial.amount) : '');
-  const [accountId, setAccountId] = useState(initial?.accountId ?? params.accountId ?? accounts[0]?.id ?? '');
+  const [accountId, setAccountId] = useState(favoriteAccountArchived ? '' : initial?.accountId ?? params.accountId ?? accounts[0]?.id ?? '');
   const [category, setCategory] = useState(initial?.category ?? '');
-  const [date, setDate] = useState(initial?.date ?? today());
+  const [date, setDate] = useState(() => schedule?.nextDate ?? existing?.date ?? today());
   const [note, setNote] = useState(initial?.note ?? '');
   const [repeat, setRepeat] = useState<RepeatFrequency | 'none'>('none');
+  const [saveFavorite, setSaveFavorite] = useState(false);
+  const [favoriteName, setFavoriteName] = useState('');
   const [error, setError] = useState('');
 
   const suggestions = useMemo(() => categorySuggestions(data, type), [data, type]);
+  const canSaveFavorite = !params.id && !params.scheduleId && !params.favoriteId && repeat === 'none';
 
   if (params.scheduleId && !schedule) return <EmptyState icon="calendar-outline" title="This occurrence is no longer due" />;
+  if (params.favoriteId && !favorite) return <EmptyState icon="star-outline" title="Favorite no longer available" />;
 
   if (!accounts.length) {
     return (
@@ -52,18 +59,21 @@ function TransactionEditor() {
     const cents = parseMoney(amount);
     if (cents === null || cents <= 0) return setError('Enter an amount greater than zero.');
     if (!accounts.some((a) => a.id === accountId)) return setError('Pick an account.');
-    const values = {
+    const fields = {
       type,
       amount: cents,
       accountId,
       category: category.trim() || 'Other',
-      date,
       note: note.trim() || undefined,
     };
+    const values = { ...fields, date };
     if (schedule) reviewSchedule(schedule.id, schedule.nextDate, values);
     else if (existing) updateTransaction(existing.id, values);
     else if (repeat !== 'none') addSchedule(values, repeat);
     else addTransaction(values);
+    if (canSaveFavorite && saveFavorite) {
+      addFavorite({ ...fields, name: favoriteName.trim() || fields.note?.slice(0, 60) || fields.category });
+    }
     router.back();
   };
 
@@ -88,7 +98,18 @@ function TransactionEditor() {
 
   return (
     <FormScroll contentContainerStyle={{ padding: space.lg, gap: space.xl, paddingBottom: 48 }}>
-      <Stack.Screen options={{ title: schedule ? 'Edit occurrence' : existing ? 'Edit transaction' : 'New transaction' }} />
+      <Stack.Screen options={{
+        title: schedule ? 'Edit occurrence' : existing ? 'Edit transaction' : 'New transaction',
+        headerRight: () => (
+          <Row gap={space.xs}>
+            {canSaveFavorite && (
+              <IconButton icon={saveFavorite ? 'star' : 'star-outline'} label="Save as favorite" selected={saveFavorite}
+                color={saveFavorite ? colors.primary : colors.textMuted} onPress={() => setSaveFavorite((value) => !value)} />
+            )}
+            <CalculatorButton />
+          </Row>
+        ),
+      }} />
 
       <Segmented<TxType | 'transfer'>
         options={[
@@ -123,14 +144,14 @@ function TransactionEditor() {
           }}
           placeholder="0.00"
           keyboardType="decimal-pad"
-          autoFocus={!existing}
+          autoFocus={!initial}
           style={s.amountInput}
           accessibilityLabel="Amount"
         />
         {error ? <T style={{ color: colors.danger }}>{error}</T> : null}
       </View>
 
-      <Field label="Account">
+      <Field label="Account" hint={favoriteAccountArchived && !accountId ? 'The saved account is archived. Choose an active account.' : undefined}>
         <View style={s.wrap}>
           {accounts.map((a) => (
             <Chip key={a.id} label={a.name} color={a.color} selected={accountId === a.id} onPress={() => setAccountId(a.id)} />
@@ -144,8 +165,8 @@ function TransactionEditor() {
 
       <DateField label={repeat === 'none' ? 'Date' : 'First due date'} value={date} onChange={(d) => setDate(d ?? today())} />
 
-      {!initial && (
-        <Field label="Repeat" hint={repeat !== 'none' ? 'Each occurrence appears in Activity when due. Confirm it there to update your balance.' : undefined}>
+      {!existing && !schedule && (
+        <Field label="Repeat" hint={repeat !== 'none' ? 'Review due occurrences in the Schedule tab in Activity. Confirm one to update your balance.' : undefined}>
           <View style={s.wrap}>
             <Chip label="Never" selected={repeat === 'none'} onPress={() => setRepeat('none')} />
             {(Object.keys(repeatLabels) as RepeatFrequency[]).map((frequency) => (
@@ -160,6 +181,11 @@ function TransactionEditor() {
       </Field>
 
       <View style={{ gap: space.sm }}>
+        {canSaveFavorite && saveFavorite && (
+          <Field label="Favorite name">
+            <Input accessibilityLabel="Favorite name" value={favoriteName} onChangeText={setFavoriteName} maxLength={60} placeholder={note.trim().slice(0, 60) || category.trim() || 'Other'} />
+          </Field>
+        )}
         <Button title={schedule ? 'Confirm this occurrence' : existing ? 'Save changes' : repeat === 'none' ? 'Save transaction' : 'Save schedule'} icon="checkmark" onPress={save} />
         {existing ? <Button title="Delete" kind="danger" icon="trash-outline" onPress={remove} /> : null}
       </View>

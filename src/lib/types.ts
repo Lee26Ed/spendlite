@@ -38,6 +38,11 @@ export interface Transaction {
 export type RepeatFrequency = 'weekly' | 'biweekly' | 'monthly';
 export type TransactionValues = Pick<Transaction, 'accountId' | 'type' | 'amount' | 'category' | 'note' | 'date'>;
 
+export interface FavoriteTransaction extends Omit<TransactionValues, 'date'> {
+  id: string;
+  name: string;
+}
+
 export interface RecurringTransaction extends TransactionValues {
   id: string;
   frequency: RepeatFrequency;
@@ -130,6 +135,7 @@ export interface AppData {
   accounts: Account[];
   transactions: Transaction[];
   recurring: RecurringTransaction[];
+  favorites: FavoriteTransaction[];
   plans: Plan[];
   debts: Debt[];
   settings: Settings;

@@ -106,6 +106,7 @@ export function IconButton({
   label,
   color = colors.text,
   badge,
+  selected,
   size = 22,
 }: {
   icon: IconName;
@@ -113,11 +114,13 @@ export function IconButton({
   label: string;
   color?: string;
   badge?: number;
+  selected?: boolean;
   size?: number;
 }) {
   return (
     <Pressable
       accessibilityLabel={label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       accessibilityRole="button"
       hitSlop={8}
       onPress={onPress}
@@ -196,12 +199,14 @@ export function Segmented<K extends string>({
   options,
   value,
   onChange,
+  fitContent = false,
 }: {
   options: { key: K; label: string; icon?: IconName }[];
   value: K;
   onChange: (k: K) => void;
+  fitContent?: boolean;
 }) {
-  return (
+  const tabs = (
     <View style={styles.segmented}>
       {options.map((o) => {
         const active = o.key === value;
@@ -211,7 +216,7 @@ export function Segmented<K extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(o.key)}
-            style={[styles.segment, active && styles.segmentActive]}
+            style={[styles.segment, fitContent ? styles.contentSegment : styles.equalSegment, active && styles.segmentActive]}
           >
             {o.icon ? <Ionicons name={o.icon} size={16} color={active ? colors.onPrimary : colors.textMuted} /> : null}
             <Text style={[styles.segmentText, active && { color: colors.onPrimary }]}>{o.label}</Text>
@@ -220,6 +225,11 @@ export function Segmented<K extends string>({
       })}
     </View>
   );
+  return fitContent ? (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+      {tabs}
+    </ScrollView>
+  ) : tabs;
 }
 
 export function Amount({
@@ -279,6 +289,8 @@ export function FormScroll({ children, contentContainerStyle }: { children: Reac
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
 
   const reveal = useCallback(() => {
+    // Browsers scroll focused fields into view themselves.
+    if (Platform.OS === 'web') return;
     // Wait a frame or two so the extra bottom space is laid out before scrolling into it.
     setTimeout(() => {
       const top = keyboardTop.current;
@@ -361,16 +373,17 @@ export function EmptyState({ icon, title, message, action }: { icon: IconName; t
   );
 }
 
-export function Fab({ onPress, icon = 'add', label }: { onPress: () => void; icon?: IconName; label: string }) {
+export function Fab({ onPress, icon = 'add', label, secondary = false }: { onPress: () => void; icon?: IconName; label: string; secondary?: boolean }) {
   const insets = useSafeAreaInsets();
+  const bottom = space.lg + Math.max(0, insets.bottom - 30) + (secondary ? styles.fab.height + space.sm : 0);
   return (
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.fab, { bottom: space.lg + Math.max(0, insets.bottom - 30) }, pressed && { transform: [{ scale: 0.96 }] }]}
+      style={({ pressed }) => [styles.fab, secondary && styles.secondaryFab, { bottom }, pressed && { transform: [{ scale: 0.96 }] }]}
     >
-      <Ionicons name={icon} size={28} color={colors.onPrimary} />
+      <Ionicons name={icon} size={secondary ? 24 : 28} color={secondary ? colors.primary : colors.onPrimary} />
     </Pressable>
   );
 }
@@ -541,7 +554,9 @@ export const styles = StyleSheet.create({
   chipText: { color: colors.textMuted, fontSize: 14, fontWeight: '500' },
   dot: { width: 8, height: 8, borderRadius: 4 },
   segmented: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 4, gap: 4 },
-  segment: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: radius.sm },
+  segment: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: radius.sm },
+  equalSegment: { flex: 1 },
+  contentSegment: { minWidth: 44, paddingHorizontal: space.sm },
   segmentActive: { backgroundColor: colors.primary },
   segmentText: { color: colors.textMuted, fontWeight: '600', fontSize: 14 },
   amount: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
@@ -563,6 +578,10 @@ export const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  secondaryFab: {
+    width: 48, height: 48, right: space.lg + 6, borderRadius: 24,
+    borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.bg, shadowOpacity: 0.15,
+  },
   progressFill: { height: '100%', borderRadius: 4 },
   sheetOverlay: { flex: 1, backgroundColor: colors.overlay },
   backdrop: { flex: 1 },

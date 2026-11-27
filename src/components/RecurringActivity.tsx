@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 
-import { Amount, Button, Card, IconButton, Row, T } from '@/components/ui';
+import { Amount, Button, Card, EmptyState, IconButton, Row, T } from '@/components/ui';
 import { formatDate, today } from '@/lib/format';
 import { occurrenceValues, repeatLabels } from '@/lib/recurring';
 import { useData } from '@/lib/store';
@@ -12,7 +12,6 @@ import type { RecurringTransaction } from '@/lib/types';
 export function RecurringActivity() {
   const { data, reviewSchedule, stopSchedule } = useData();
   const [day, setDay] = useState(today);
-  const [showUpcoming, setShowUpcoming] = useState(false);
   const [stopping, setStopping] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +27,10 @@ export function RecurringActivity() {
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
     return () => { clearTimeout(timer); sub.remove(); };
   }, []);
+
+  if (!data.recurring.length) {
+    return <EmptyState icon="calendar-outline" title="No scheduled transactions" message="Choose Repeat when creating an income or expense to see its schedule here." />;
+  }
 
   const accounts = new Map(data.accounts.map((a) => [a.id, a]));
   const schedules = [...data.recurring].sort((a, b) => a.nextDate.localeCompare(b.nextDate));
@@ -70,10 +73,8 @@ export function RecurringActivity() {
     <View style={{ gap: space.sm }}>
       {due.length > 0 && <T variant="heading">Due for review</T>}
       {due.map(card)}
-      {upcoming.length > 0 && (
-        <Button kind="secondary" title={`${showUpcoming ? 'Hide' : 'Show'} other schedules (${upcoming.length})`} onPress={() => setShowUpcoming(!showUpcoming)} />
-      )}
-      {showUpcoming && upcoming.map(card)}
+      {due.length > 0 && upcoming.length > 0 && <T variant="heading">Other schedules</T>}
+      {upcoming.map(card)}
     </View>
   );
 }

@@ -127,6 +127,10 @@ function validateBackup(raw: unknown): AppData {
     version: 1,
     accounts: accounts.map((a, i) => ({ ...a, kind: a.kind ?? 'other', color: a.color ?? accountColors[i % accountColors.length] })),
     transactions: transactions.map((t) => ({ ...t, category: t.category ?? 'Other', createdAt: t.createdAt ?? new Date().toISOString() })),
+    favorites: (Array.isArray(data.favorites) ? data.favorites : []).filter((f) =>
+      isStr(f?.id) && isStr(f.name) && f.name.trim() && ids.has(f.accountId) &&
+      (f.type === 'expense' || f.type === 'income') && Number.isSafeInteger(f.amount) &&
+      f.amount > 0 && isStr(f.category) && (f.note == null || isStr(f.note))),
     recurring: (Array.isArray(data.recurring) ? data.recurring : []).filter((s) =>
       isStr(s?.id) && ids.has(s.accountId) && (s.type === 'expense' || s.type === 'income') &&
       isNum(s.amount) && Number.isSafeInteger(s.amount) && s.amount > 0 && isStr(s.category) &&
@@ -206,7 +210,7 @@ function csvToData(text: string, existing: AppData): { data: AppData; skipped: n
     transactions.push(tx);
   }
 
-  return { data: { ...existing, accounts: newAccounts, transactions, recurring: [], plans: [], debts: [] }, skipped };
+  return { data: { ...existing, accounts: newAccounts, transactions, recurring: [], favorites: [], plans: [], debts: [] }, skipped };
 }
 
 export type ImportResult =

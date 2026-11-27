@@ -12,10 +12,18 @@ import { colors, navTheme } from '@/lib/theme';
 
 SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
 
+const bottomSheetOptions = {
+  presentation: 'transparentModal',
+  animation: 'slide_from_bottom',
+  headerShown: false,
+  gestureEnabled: false,
+  contentStyle: { backgroundColor: 'transparent' },
+} as const;
+
 function Gate() {
   const { status } = useAuth();
   const pathname = usePathname();
-  if (status === 'unlocked' || pathname === '/calculator') return null;
+  if (status === 'unlocked' || pathname === '/calculator' || pathname === '/favorites') return null;
   return (
     <View style={StyleSheet.absoluteFill}>
       <LockScreen />
@@ -52,16 +60,8 @@ export default function RootLayout() {
               <Stack.Screen name="debt-form" options={{ presentation: 'modal', title: 'Debt' }} />
               <Stack.Screen name="debt-payment" options={{ presentation: 'modal', title: 'Payment' }} />
               <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-              <Stack.Screen
-                name="calculator"
-                options={{
-                  presentation: 'transparentModal',
-                  animation: 'slide_from_bottom',
-                  headerShown: false,
-                  gestureEnabled: false,
-                  contentStyle: { backgroundColor: 'transparent' },
-                }}
-              />
+              <Stack.Screen name="calculator" options={bottomSheetOptions} />
+              <Stack.Screen name="favorites" options={bottomSheetOptions} />
             </Stack>
             <Gate />
           </AuthProvider>

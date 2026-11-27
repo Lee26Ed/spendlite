@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { TransactionList, TxControls } from '@/components/transactions';
 import { RecurringActivity } from '@/components/RecurringActivity';
-import { Button, Card, EmptyState, Fab, Row, Stat, T } from '@/components/ui';
+import { TransactionActions } from '@/components/TransactionActions';
+import { Button, Card, EmptyState, Row, Stat, T } from '@/components/ui';
 import { totalsOf, withoutTransfers } from '@/lib/calc';
 import { applyTxFilter, defaultTxFilter, type TxFilter } from '@/lib/filters';
 import { useData } from '@/lib/store';
@@ -13,6 +14,7 @@ import { space } from '@/lib/theme';
 export default function ActivityScreen() {
   const { data } = useData();
   const [filter, setFilter] = useState<TxFilter>(defaultTxFilter);
+  const [showSchedule, setShowSchedule] = useState(false);
 
   const visible = useMemo(() => applyTxFilter(data.transactions, filter, data.accounts, { collapseTransfers: true }), [data.transactions, data.accounts, filter]);
   // Transfers move money between your own accounts, so they are not money in or out.
@@ -29,6 +31,19 @@ export default function ActivityScreen() {
     );
   }
 
+  const controls = <TxControls filter={filter} onChange={setFilter} showSchedule={showSchedule} onShowScheduleChange={setShowSchedule} />;
+  if (showSchedule) {
+    return (
+      <View style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: 150 }}>
+          {controls}
+          <RecurringActivity />
+        </ScrollView>
+        <TransactionActions />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <TransactionList
@@ -37,8 +52,7 @@ export default function ActivityScreen() {
         showAccount
         header={
           <View style={{ gap: space.md, marginBottom: space.sm }}>
-            {data.recurring.length > 0 && <RecurringActivity />}
-            <TxControls filter={filter} onChange={setFilter} />
+            {controls}
             <Card style={{ paddingVertical: space.md }}>
               <Row>
                 <Stat label="In" cents={totals.income} type="income" icon="arrow-down" />
@@ -59,7 +73,7 @@ export default function ActivityScreen() {
           )
         }
       />
-      <Fab label="Add transaction" onPress={() => router.push('/transaction-form')} />
+      <TransactionActions />
     </View>
   );
 }

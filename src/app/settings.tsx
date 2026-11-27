@@ -52,14 +52,14 @@ export default function SettingsScreen() {
       const incoming = result.data;
       Alert.alert(
         'Import backup',
-        `${result.fileName} has ${incoming.accounts.length} accounts, ${incoming.transactions.length} transactions, ${incoming.recurring.length} schedules, ${incoming.plans.length} plans and ${incoming.debts.length} debts.`,
+        `${result.fileName} has ${incoming.accounts.length} accounts, ${incoming.transactions.length} transactions, ${incoming.favorites.length} favorites, ${incoming.recurring.length} schedules, ${incoming.plans.length} plans and ${incoming.debts.length} debts.`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Merge',
             onPress: () => {
               const c = store.mergeIn(incoming);
-              Alert.alert('Merged', `Added ${c.accounts} accounts, ${c.transactions} transactions, ${c.recurring} schedules, ${c.plans} plans and ${c.debts} debts.`);
+              Alert.alert('Merged', `Added ${c.accounts} accounts, ${c.transactions} transactions, ${c.favorites} favorites, ${c.recurring} schedules, ${c.plans} plans and ${c.debts} debts.`);
             },
           },
           {
